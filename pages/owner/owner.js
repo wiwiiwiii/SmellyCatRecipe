@@ -1,6 +1,7 @@
 const { ROLE } = require("../../services/constants");
 const { loginAsRole } = require("../../services/auth-session");
 const { getDevApiClient } = require("../../services/dev-api-client");
+const { requestNotificationSubscriptions } = require("../../services/notification-subscriptions");
 const {
   buildOwnerOrderDetailView,
   buildOwnerOrderListView,
@@ -21,6 +22,7 @@ Page({
     heroTitle: "",
     isLoading: false,
     menuItems: [],
+    notificationTemplates: [],
     orders: [],
   },
 
@@ -34,8 +36,11 @@ Page({
     try {
       await loginAsRole({ api, role: ROLE.OWNER });
 
-      const response = await api.listOrders({ scope: "current" });
-      const menuResponse = await api.listMenuItems({});
+      const [response, menuResponse, notificationResponse] = await Promise.all([
+        api.listOrders({ scope: "current" }),
+        api.listMenuItems({}),
+        api.listNotificationTemplates().catch(() => ({ templates: [] })),
+      ]);
       const listView = buildOwnerOrderListView({ orders: response.orders });
       const activeOrderId = resolveOwnerActiveOrderId({
         orders: listView.orders,
@@ -46,6 +51,7 @@ Page({
         ...listView,
         activeOrderId,
         menuItems: menuResponse.items,
+        notificationTemplates: notificationResponse.templates || [],
         orders: markActiveOrder(listView.orders, activeOrderId),
       });
 
@@ -127,6 +133,24 @@ Page({
         title: error.message,
         icon: "none",
       });
+    }
+  },
+
+  async enableNewOrderNotifications() {
+    const result = await requestNotificationSubscriptions({
+      api,
+      templateKeys: ["owner_new_order"],
+      templates: this.data.notificationTemplates,
+    });
+
+    if (result.failed) {
+      wx.showToast({ title: "提醒没开成，可以再试一次", icon: "none" });
+    } else if (result.accepted) {
+      wx.showToast({ title: "新点餐提醒开好啦", icon: "success" });
+    } else if (!result.available) {
+      wx.showToast({ title: "提醒模板还没配置好", icon: "none" });
+    } else {
+      wx.showToast({ title: "主人暂时不想收提醒", icon: "none" });
     }
   },
 

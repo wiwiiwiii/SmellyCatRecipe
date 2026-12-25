@@ -349,6 +349,16 @@ English name: Puppy Cat Feeder
 
 返回前端需要请求授权的模板用途。模板 ID 可由服务端按环境返回，避免写死在小程序包里。
 
+服务端在 `.env.production` 中按以下用途配置模板 ID：
+
+| 环境变量 | 接收人 | 触发动作 |
+| --- | --- | --- |
+| `WECHAT_TEMPLATE_OWNER_NEW_ORDER` | 主人 | 咪发送点餐 |
+| `WECHAT_TEMPLATE_CAT_ORDER_ACCEPTED` | 咪 | 主人接单 |
+| `WECHAT_TEMPLATE_CAT_ORDER_COOKING` | 咪 | 主人开始做饭 |
+| `WECHAT_TEMPLATE_CAT_ORDER_COMPLETED` | 咪 | 主人完成做饭 |
+| `WECHAT_TEMPLATE_CAT_REPLACEMENT_REQUESTED` | 咪 | 主人提出换菜 |
+
 #### `POST /notification-subscriptions`
 
 小程序调用 `wx.requestSubscribeMessage()` 后，把授权结果同步给服务端。
@@ -357,19 +367,22 @@ English name: Puppy Cat Feeder
 
 ```json
 {
-  "sourceAction": "cat_submit_order",
   "results": [
     {
-      "templateKey": "owner_new_order",
+      "templateKey": "cat_order_accepted",
+      "sourceAction": "owner_accept_order",
       "status": "accept"
     },
     {
-      "templateKey": "cat_order_accepted",
+      "templateKey": "cat_order_cooking",
+      "sourceAction": "owner_start_cooking",
       "status": "reject"
     }
   ]
 }
 ```
+
+每项结果必须带对应的 `sourceAction`；服务端会核对模板、触发动作和当前用户角色。发送期间服务端会原子占用该项授权，避免并发状态更新重复发送；发送成功后消费授权，发送失败则释放占用。未完成发送的占用会在 5 分钟后过期。
 
 #### `GET /notification-logs`
 

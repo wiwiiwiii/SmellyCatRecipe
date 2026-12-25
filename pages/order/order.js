@@ -1,6 +1,7 @@
 const { ROLE } = require("../../services/constants");
 const { loginAsRole } = require("../../services/auth-session");
 const { getDevApiClient } = require("../../services/dev-api-client");
+const { requestNotificationSubscriptions } = require("../../services/notification-subscriptions");
 const {
   buildCatOrderView,
   buildEmptyCatOrderView,
@@ -26,6 +27,7 @@ Page({
     message: "",
     moodText: "",
     order: null,
+    notificationTemplates: [],
     pendingReplacementRequest: null,
     statusDetail: "",
     statusLabel: "",
@@ -36,15 +38,24 @@ Page({
 
   async onShow() {
     try {
+      await loginAsRole({ api, role: ROLE.CAT });
+      let notificationTemplates = [];
+      try {
+        const response = await api.listNotificationTemplates();
+        notificationTemplates = response.templates || [];
+      } catch (error) {
+        notificationTemplates = [];
+      }
       const { order } = await loadLatestCatOrder({ api, storage: wx });
       if (!order) {
-        this.setData(buildEmptyCatOrderView());
+        this.setData({ ...buildEmptyCatOrderView(), notificationTemplates });
         return;
       }
 
       const view = buildCatOrderView(order);
       this.setData({
         hasOrder: true,
+        notificationTemplates,
         ...view,
       });
       await this.markCatUpdateRead(order, view);
@@ -59,7 +70,15 @@ Page({
 
   async sendOrderToOwner() {
     try {
-      const response = await sendCatOrderDraft({ api, storage: wx });
+      const response = await sendCatOrderDraft({
+        api,
+        storage: wx,
+        requestNotifications: () => requestNotificationSubscriptions({
+          api,
+          templateKeys: ["cat_order_accepted", "cat_order_cooking", "cat_order_completed"],
+          templates: this.data.notificationTemplates,
+        }),
+      });
       const view = buildCatOrderView(response.order);
       this.setData({
         hasOrder: true,
@@ -74,6 +93,24 @@ Page({
         title: error.message,
         icon: "none",
       });
+    }
+  },
+
+  async enableReplacementNotifications() {
+    const result = await requestNotificationSubscriptions({
+      api,
+      templateKeys: ["cat_replacement_requested"],
+      templates: this.data.notificationTemplates,
+    });
+
+    if (result.failed) {
+      wx.showToast({ title: "提醒没开成，可以再试一次", icon: "none" });
+    } else if (result.accepted) {
+      wx.showToast({ title: "换菜提醒开好啦", icon: "success" });
+    } else if (!result.available) {
+      wx.showToast({ title: "提醒模板还没配置好", icon: "none" });
+    } else {
+      wx.showToast({ title: "咪暂时不想收提醒", icon: "none" });
     }
   },
 

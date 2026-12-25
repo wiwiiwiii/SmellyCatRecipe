@@ -33,3 +33,13 @@ test("notification subscription migration creates subscription table", () => {
   assert.match(schema, /template_key text not null/i);
   assert.match(schema, /status text not null/i);
 });
+
+test("notification claim migration adds the one-time send lease column", () => {
+  const schema = fs.readFileSync(
+    path.join(__dirname, "../backend/db/migrations/003_notification_subscription_claims.sql"),
+    "utf8",
+  );
+
+  assert.match(schema, /alter table notification_subscriptions/i);
+  assert.match(schema, /add column if not exists claimed_at timestamptz/i);
+});

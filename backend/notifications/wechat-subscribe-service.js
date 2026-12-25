@@ -1,10 +1,4 @@
-const TEMPLATE_ENV_BY_KEY = {
-  cat_order_accepted: "WECHAT_TEMPLATE_CAT_ORDER_ACCEPTED",
-  cat_order_completed: "WECHAT_TEMPLATE_CAT_ORDER_COMPLETED",
-  cat_order_cooking: "WECHAT_TEMPLATE_CAT_ORDER_COOKING",
-  cat_replacement_requested: "WECHAT_TEMPLATE_CAT_REPLACEMENT_REQUESTED",
-  owner_new_order: "WECHAT_TEMPLATE_OWNER_NEW_ORDER",
-};
+const { getNotificationTemplateDefinition } = require("../../services/notification-template-definitions");
 
 function createWechatSubscribeService({
   env = process.env,
@@ -96,8 +90,8 @@ function createWechatSubscribeService({
 }
 
 function getTemplateId(env, templateKey) {
-  const envName = TEMPLATE_ENV_BY_KEY[templateKey];
-  return envName ? env[envName] || "" : "";
+  const definition = getNotificationTemplateDefinition(templateKey);
+  return definition ? env[definition.envName] || "" : "";
 }
 
 async function defaultFetchJson(url, options) {

@@ -90,10 +90,18 @@ function createCatOrderDraft(orderInput) {
   };
 }
 
-async function sendCatOrderDraft({ api, apiBaseUrl, storage }) {
+async function sendCatOrderDraft({ api, apiBaseUrl, storage, requestNotifications }) {
   const draft = storage.getStorageSync("draftOrder");
   if (!isRenderableDraft(draft)) {
     throw new Error("还没有可以发送的点餐单");
+  }
+
+  if (typeof requestNotifications === "function") {
+    try {
+      await requestNotifications();
+    } catch (error) {
+      // Notification permission must not prevent an order from being sent.
+    }
   }
 
   if (api && typeof api.wechatLogin === "function") {

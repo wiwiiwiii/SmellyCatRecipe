@@ -84,7 +84,21 @@ Edit `.env.production` on the server and fill every production value:
 - `WECHAT_APP_SECRET`
 - `WECHAT_CAT_OPENIDS`
 - `WECHAT_MASTER_OPENIDS`
-- `WECHAT_TEMPLATE_*` subscription template IDs
+- `WECHAT_TEMPLATE_*` subscription template IDs (listed below)
+- `WECHAT_MINIPROGRAM_STATE=trial` while testing the experience version
+
+The five template IDs selected in the WeChat public platform are:
+
+```dotenv
+WECHAT_TEMPLATE_OWNER_NEW_ORDER=BfsaK1HpBBX2llEzFWlAN7MXamnQCC92ptv83VApR6s
+WECHAT_TEMPLATE_CAT_ORDER_ACCEPTED=1KgiK4ffbjMZxwC7e3Z5u9Xbs0qZGvbpEITf0sPQ3FA
+WECHAT_TEMPLATE_CAT_ORDER_COOKING=GhQKtH5j0as1YIF_mnydhV_MK4C7vpX65UJDpAdkG7c
+WECHAT_TEMPLATE_CAT_ORDER_COMPLETED=BvVXZHKjHukMpVw7u5m7YvtJWLdV-25jGQJU17A9iSQ
+WECHAT_TEMPLATE_CAT_REPLACEMENT_REQUESTED=USrrYbs7j9HdU7GyTNil1mbbQlmdg87DIe5KJnp_ft0
+WECHAT_MINIPROGRAM_STATE=trial
+```
+
+Keep these values in the server's ignored `.env.production`; never put the WeChat AppSecret or database credentials in Git.
 
 Then start the stack:
 

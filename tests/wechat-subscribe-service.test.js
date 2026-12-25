@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { createWechatSubscribeService } = require("../backend/notifications/wechat-subscribe-service");
+const { createWechatSubscribeService, getTemplateId } = require("../backend/notifications/wechat-subscribe-service");
 
 test("wechat subscribe service sends configured template with access token", async () => {
   const calls = [];
@@ -67,4 +67,12 @@ test("wechat subscribe service reports missing template without requesting token
     errorMessage: "订阅消息模板未配置",
     status: "failed",
   });
+});
+
+test("wechat template lookup uses the shared definition and ignores unknown keys", () => {
+  assert.equal(
+    getTemplateId({ WECHAT_TEMPLATE_CAT_ORDER_COMPLETED: "template-completed" }, "cat_order_completed"),
+    "template-completed",
+  );
+  assert.equal(getTemplateId({ WECHAT_TEMPLATE_UNKNOWN: "should-not-leak" }, "unknown"), "");
 });

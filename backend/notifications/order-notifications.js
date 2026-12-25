@@ -44,7 +44,7 @@ async function sendOrderNotification({ notificationService, orderId, pool, sourc
   const order = await loadNotificationOrder(pool, orderId);
   const recipientUserId = spec.recipientRole === ROLE.OWNER ? order.ownerUserId : order.catUserId;
   const recipientOpenid = spec.recipientRole === ROLE.OWNER ? order.ownerOpenid : order.catOpenid;
-  const subscription = await loadSubscription(pool, {
+  const subscription = await claimSubscription(pool, {
     sourceAction,
     templateKey: spec.templateKey,
     userId: recipientUserId,
@@ -87,6 +87,29 @@ async function sendOrderNotification({ notificationService, orderId, pool, sourc
     templateKey: spec.templateKey,
   });
 
+  if (result.status === "sent") {
+    await pool.query(
+      `
+        delete from notification_subscriptions
+        where user_id = $1
+          and template_key = $2
+          and source_action = $3
+          and id = $4
+      `,
+      [recipientUserId, spec.templateKey, sourceAction, subscription.id],
+    );
+  } else {
+    await pool.query(
+      `
+        update notification_subscriptions
+        set claimed_at = null
+        where id = $1
+          and claimed_at is not null
+      `,
+      [subscription.id],
+    );
+  }
+
   if (result.status !== "sent") {
     await pool.query(
       `
@@ -119,8 +142,17 @@ async function loadNotificationOrder(pool, orderId) {
         orders.cat_user_id,
         orders.owner_user_id,
         orders.meal_time,
+        orders.note,
         orders.status,
         orders.updated_at,
+        (
+          select note
+          from order_events
+          where order_id = orders.id
+            and type = 'replacement_requested'
+          order by created_at desc, id desc
+          limit 1
+        ) as replacement_reason,
         cat.openid as cat_openid,
         owner.openid as owner_openid
       from orders
@@ -144,23 +176,28 @@ async function loadNotificationOrder(pool, orderId) {
     mealTime: row.meal_time,
     ownerOpenid: row.owner_openid || "",
     ownerUserId: row.owner_user_id,
+    note: row.note || "",
+    replacementReason: row.replacement_reason || "",
     status: row.status,
     updatedAt: row.updated_at,
   };
 }
 
-async function loadSubscription(pool, { sourceAction, templateKey, userId }) {
+async function claimSubscription(pool, { sourceAction, templateKey, userId }) {
   const response = await pool.query(
     `
-      select status
-      from notification_subscriptions
+      update notification_subscriptions
+      set claimed_at = now()
       where user_id = $1
         and template_key = $2
         and source_action = $3
+        and status = 'accept'
+        and (claimed_at is null or claimed_at < now() - interval '5 minutes')
+      returning id
     `,
     [userId, templateKey, sourceAction],
   );
-  return response.rows[0] || null;
+  return response.rows[0] ? { id: response.rows[0].id, status: "accept" } : null;
 }
 
 async function insertNotificationLog(pool, input) {
@@ -190,22 +227,71 @@ async function insertNotificationLog(pool, input) {
 }
 
 function buildNotificationData(order, spec) {
-  return {
-    thing1: { value: truncateWechatValue(spec.title(order)) },
-    thing2: { value: truncateWechatValue(order.itemNames.join("、") || "小愿望") },
-    time3: { value: formatWechatTime(order.updatedAt || new Date()) },
-  };
+  const itemSummary = truncateWechatValue(order.itemNames.join("、") || "小愿望");
+  const updatedAt = order.updatedAt || new Date();
+
+  switch (spec.templateKey) {
+    case "owner_new_order":
+      return {
+        thing13: { value: itemSummary },
+        time19: { value: formatWechatTime(updatedAt) },
+        thing12: { value: truncateWechatValue(order.note || spec.title(order)) },
+      };
+    case "cat_replacement_requested":
+      return {
+        phrase9: { value: "换菜" },
+        thing12: { value: truncateWechatValue(order.replacementReason || "主人想换一道菜") },
+        date7: { value: formatWechatDate(updatedAt) },
+      };
+    case "cat_order_accepted":
+      return {
+        thing1: { value: itemSummary },
+        thing2: { value: "已接单" },
+        time3: { value: formatWechatTime(updatedAt) },
+      };
+    case "cat_order_cooking":
+      return {
+        thing16: { value: itemSummary },
+        thing10: { value: "主人开火啦" },
+        time12: { value: formatWechatTime(updatedAt) },
+      };
+    case "cat_order_completed":
+      return {
+        thing5: { value: itemSummary },
+        time2: { value: formatWechatTime(updatedAt) },
+        thing4: { value: "可以吃啦" },
+      };
+    default:
+      return {};
+  }
 }
 
 function truncateWechatValue(value, maxLength = 20) {
-  const text = String(value || "");
-  return text.length > maxLength ? text.slice(0, maxLength) : text;
+  return Array.from(String(value || "")).slice(0, maxLength).join("");
 }
 
 function formatWechatTime(value) {
+  const parts = getChinaTimeParts(value);
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+function formatWechatDate(value) {
+  const parts = getChinaTimeParts(value);
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function getChinaTimeParts(value) {
   const date = value instanceof Date ? value : new Date(value);
-  const pad = (number) => String(number).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+    minute: "2-digit",
+    month: "2-digit",
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+  }).formatToParts(date);
+  return Object.fromEntries(parts.map((part) => [part.type, part.value]));
 }
 
 function nextNotificationLogId() {

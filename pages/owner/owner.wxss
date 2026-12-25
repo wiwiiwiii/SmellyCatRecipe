@@ -79,6 +79,10 @@
   margin-top: 0;
 }
 
+.notification-action {
+  width: 250rpx;
+}
+
 .order-list {
   margin-top: 28rpx;
 }

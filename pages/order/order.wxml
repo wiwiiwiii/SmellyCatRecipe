@@ -45,6 +45,14 @@
       <view class="note">{{order.note || '无'}}</view>
     </view>
 
+    <button
+      wx:if="{{!isDraft && canCancel}}"
+      class="ghost-button"
+      bindtap="enableReplacementNotifications"
+    >
+      开启换菜提醒
+    </button>
+
     <view wx:if="{{hasNotificationWarning}}" class="warning-box">
       {{order.notificationSummary.latestWarning || '提醒可能没发出去，稍后可以再看一下。'}}
     </view>

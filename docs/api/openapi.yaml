@@ -1054,20 +1054,20 @@ components:
     RecordSubscriptionRequest:
       type: object
       required:
-        - sourceAction
         - results
       properties:
-        sourceAction:
-          type: string
         results:
           type: array
           items:
             type: object
             required:
               - templateKey
+              - sourceAction
               - status
             properties:
               templateKey:
+                type: string
+              sourceAction:
                 type: string
               status:
                 type: string
