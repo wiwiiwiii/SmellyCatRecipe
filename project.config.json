@@ -1,9 +1,53 @@
 {
-  "description": "咪的喂食器微信小程序启动项目",
+  "description": "小狗咪的喂食器 Puppy Cat Feeder 微信小程序项目",
   "packOptions": {
     "ignore": [
       {
+        "value": ".dockerignore",
+        "type": "file"
+      },
+      {
+        "value": ".github",
+        "type": "folder"
+      },
+      {
+        "value": ".env.production.example",
+        "type": "file"
+      },
+      {
+        "value": "Dockerfile",
+        "type": "file"
+      },
+      {
+        "value": "backend",
+        "type": "folder"
+      },
+      {
+        "value": "docker-compose.override.yml",
+        "type": "file"
+      },
+      {
+        "value": "docker-compose.override.yml.example",
+        "type": "file"
+      },
+      {
+        "value": "docker-compose.yml",
+        "type": "file"
+      },
+      {
+        "value": "docker-compose.prod.yml",
+        "type": "file"
+      },
+      {
         "value": "docs",
+        "type": "folder"
+      },
+      {
+        "value": "package-lock.json",
+        "type": "file"
+      },
+      {
+        "value": "scripts",
         "type": "folder"
       },
       {
@@ -32,6 +76,8 @@
     "postcss": true,
     "minified": true,
     "compileHotReLoad": true,
+    "ignoreDevUnusedFiles": false,
+    "ignoreUploadUnusedFiles": false,
     "bigPackageSizeSupport": false,
     "compileWorklet": false,
     "uglifyFileName": false,
@@ -54,8 +100,8 @@
   },
   "compileType": "miniprogram",
   "libVersion": "3.7.12",
-  "appid": "wx67278c858c8cf30f",
-  "projectname": "咪的喂食器",
+  "appid": "wx51db6b92804d602e",
+  "projectname": "小狗咪的喂食器",
   "miniprogramRoot": "./",
   "condition": {},
   "simulatorPluginLibVersion": {},

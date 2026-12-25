@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
-  title: Smelly Cat Feeder API
+  title: Puppy Cat Feeder API
   version: 0.1.0
-  description: API contract for the "咪的喂食器" WeChat mini-program and self-hosted backend.
+  description: API contract for the "小狗咪的喂食器" / "Puppy Cat Feeder" WeChat mini-program and self-hosted backend.
 servers:
   - url: https://api.example.com/v1
     description: Replace with the production HTTPS API domain before launch.
@@ -36,6 +36,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthResponse"
         "400":
+          $ref: "#/components/responses/Error"
+        "403":
           $ref: "#/components/responses/Error"
   /auth/me:
     get:
@@ -235,11 +237,34 @@ paths:
                     $ref: "#/components/schemas/Order"
         "404":
           $ref: "#/components/responses/Error"
+  /orders/{orderId}/read:
+    post:
+      tags:
+        - Orders
+      summary: Mark the order as read for the current authenticated role.
+      parameters:
+        - $ref: "#/components/parameters/OrderIdPath"
+      responses:
+        "200":
+          description: Order read marker cleared for the current role.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - order
+                properties:
+                  order:
+                    $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /orders/{orderId}/repeat-draft:
     post:
       tags:
         - Orders
-      summary: Build a repeat-order draft from a historical order.
+      summary: Build a repeat-order draft from a completed historical order.
       parameters:
         - $ref: "#/components/parameters/OrderIdPath"
       responses:
@@ -423,10 +448,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                reason:
-                  type: string
+              $ref: "#/components/schemas/CancelOrderRequest"
       responses:
         "200":
           description: Order cancelled.
@@ -781,6 +803,7 @@ components:
         - mealTime
         - mood
         - status
+        - hasUnreadUpdate
         - itemNames
         - createdAt
         - updatedAt
@@ -793,6 +816,8 @@ components:
           $ref: "#/components/schemas/Mood"
         status:
           $ref: "#/components/schemas/OrderStatus"
+        hasUnreadUpdate:
+          type: boolean
         itemNames:
           type: array
           items:
@@ -816,6 +841,7 @@ components:
         - wishItems
         - events
         - replacementRequests
+        - unreadByRoles
         - notificationSummary
         - createdAt
         - updatedAt
@@ -850,6 +876,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReplacementRequest"
+        unreadByRoles:
+          $ref: "#/components/schemas/ReadMarkers"
+        lastActorRole:
+          $ref: "#/components/schemas/Role"
         notificationSummary:
           $ref: "#/components/schemas/NotificationSummary"
         createdAt:
@@ -858,6 +888,16 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ReadMarkers:
+      type: object
+      required:
+        - cat
+        - owner
+      properties:
+        cat:
+          type: boolean
+        owner:
+          type: boolean
     OrderItem:
       type: object
       required:
@@ -984,6 +1024,11 @@ components:
             - cancel
         note:
           type: string
+    CancelOrderRequest:
+      type: object
+      properties:
+        note:
+          type: string
     NotificationTemplate:
       type: object
       required:
@@ -1009,20 +1054,20 @@ components:
     RecordSubscriptionRequest:
       type: object
       required:
-        - sourceAction
         - results
       properties:
-        sourceAction:
-          type: string
         results:
           type: array
           items:
             type: object
             required:
               - templateKey
+              - sourceAction
               - status
             properties:
               templateKey:
+                type: string
+              sourceAction:
                 type: string
               status:
                 type: string

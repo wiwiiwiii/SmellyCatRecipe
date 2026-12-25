@@ -1,4 +1,6 @@
-# 咪的喂食器 API Contract
+# 小狗咪的喂食器 API Contract
+
+English name: Puppy Cat Feeder
 
 ## 目标
 
@@ -67,6 +69,7 @@
 - `submitted -> accepted`：主人直接接单。
 - `accepted -> cooking`：主人开始做饭。
 - `cooking -> completed`：主人做好饭。
+- `submitted|replacement_requested|accepted|cooking -> cancelled`：咪或主人取消未完成订单。
 
 ## 错误格式
 
@@ -97,6 +100,7 @@
 | `REPLACEMENT_CONFIRMATION_REQUIRED` | 替换未经咪确认 |
 | `SUBSCRIPTION_NOT_AUTHORIZED` | 用户未授权对应订阅消息 |
 | `WECHAT_API_FAILED` | 微信接口调用失败 |
+| `WECHAT_OPENID_NOT_ALLOWED` | 当前微信未绑定小猫端或主人端 |
 
 ## 接口清单
 
@@ -115,7 +119,7 @@
 }
 ```
 
-`devRoleOverride` 只允许开发环境使用，正式环境忽略。
+`devRoleOverride` 只允许开发环境使用，正式环境忽略。正式环境只允许配置在 `WECHAT_CAT_OPENIDS` 或 `WECHAT_MASTER_OPENIDS` 中的微信用户登录；`WECHAT_OWNER_OPENIDS` 仅作为旧配置兼容。
 
 响应：
 
@@ -179,6 +183,8 @@
 
 咪提交点餐。允许多道菜单菜和多个愿望菜。
 
+小程序端可以先在本地生成点菜单草稿；草稿不会调用该接口，也不会出现在主人端。咪点击“发送给主人”后才调用该接口创建正式订单。
+
 请求：
 
 ```json
@@ -203,6 +209,7 @@
 ```
 
 响应返回订单详情，初始状态为 `submitted`。
+订单创建后服务端将 `unreadByRoles.owner` 标记为 `true`，用于主人端显示新点餐提醒。
 
 #### `GET /orders`
 
@@ -215,13 +222,33 @@
 - `roleView=cat|owner`：前端当前展示视角，服务端仍以登录角色校验权限。
 - `cursor`、`limit`
 
+订单摘要包含当前登录角色视角下的 `hasUnreadUpdate`，用于列表页显示提醒标记。
+
 #### `GET /orders/{orderId}`
 
-查询订单详情，包含菜品、愿望菜、状态时间线、替换请求和通知日志摘要。
+查询订单详情，包含菜品、愿望菜、内部事件记录、替换请求、通知日志摘要和 `unreadByRoles`。
+
+#### `POST /orders/{orderId}/read`
+
+当前登录角色把该订单标记为已读。主人打开新点餐详情后清除主人侧提醒；咪打开主人更新后的订单详情后清除小猫侧提醒。
+
+响应：
+
+```json
+{
+  "order": {
+    "id": "ord_01H...",
+    "unreadByRoles": {
+      "cat": false,
+      "owner": false
+    }
+  }
+}
+```
 
 #### `POST /orders/{orderId}/repeat-draft`
 
-小猫端从历史订单生成复点草稿。接口只返回草稿，不直接创建新订单。
+小猫端从已完成历史订单生成复点草稿。接口只返回草稿，不直接创建新订单；取消订单不作为“吃过的”菜单展示。
 
 响应：
 
@@ -306,11 +333,31 @@
 
 取消订单。咪和主人都可以调用，但服务端按状态校验是否允许。
 
+请求：
+
+```json
+{
+  "note": "咪不吃了"
+}
+```
+
+取消后订单进入 `cancelled`，服务端把对方角色的未读标记置为 `true`。
+
 ### 通知
 
 #### `GET /notification-templates`
 
 返回前端需要请求授权的模板用途。模板 ID 可由服务端按环境返回，避免写死在小程序包里。
+
+服务端在 `.env.production` 中按以下用途配置模板 ID：
+
+| 环境变量 | 接收人 | 触发动作 |
+| --- | --- | --- |
+| `WECHAT_TEMPLATE_OWNER_NEW_ORDER` | 主人 | 咪发送点餐 |
+| `WECHAT_TEMPLATE_CAT_ORDER_ACCEPTED` | 咪 | 主人接单 |
+| `WECHAT_TEMPLATE_CAT_ORDER_COOKING` | 咪 | 主人开始做饭 |
+| `WECHAT_TEMPLATE_CAT_ORDER_COMPLETED` | 咪 | 主人完成做饭 |
+| `WECHAT_TEMPLATE_CAT_REPLACEMENT_REQUESTED` | 咪 | 主人提出换菜 |
 
 #### `POST /notification-subscriptions`
 
@@ -320,19 +367,22 @@
 
 ```json
 {
-  "sourceAction": "cat_submit_order",
   "results": [
     {
-      "templateKey": "owner_new_order",
+      "templateKey": "cat_order_accepted",
+      "sourceAction": "owner_accept_order",
       "status": "accept"
     },
     {
-      "templateKey": "cat_order_accepted",
+      "templateKey": "cat_order_cooking",
+      "sourceAction": "owner_start_cooking",
       "status": "reject"
     }
   ]
 }
 ```
+
+每项结果必须带对应的 `sourceAction`；服务端会核对模板、触发动作和当前用户角色。发送期间服务端会原子占用该项授权，避免并发状态更新重复发送；发送成功后消费授权，发送失败则释放占用。未完成发送的占用会在 5 分钟后过期。
 
 #### `GET /notification-logs`
 

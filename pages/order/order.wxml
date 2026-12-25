@@ -2,9 +2,20 @@
   <block wx:if="{{hasOrder}}">
     <view class="status-card">
       <image class="status-logo" src="/static/img/logo.jpg" mode="aspectFill" />
-      <view class="status-label">点餐成功</view>
-      <view class="status-title">咪的小愿望已经交给主人啦</view>
-      <view class="status-subtitle">{{statusCopy}}</view>
+      <view wx:if="{{hasUnreadUpdate}}" class="unread-badge">{{unreadLabel}}</view>
+      <view class="status-label">{{statusLabel}}</view>
+      <view class="status-title">{{statusTitle}}</view>
+      <view class="status-subtitle">{{statusDetail || statusCopy}}</view>
+    </view>
+
+    <view wx:if="{{hasPendingReplacement}}" class="replacement-card">
+      <view class="replacement-title">{{pendingReplacementRequest.title}}</view>
+      <view class="replacement-items">{{pendingReplacementRequest.itemsText}}</view>
+      <view class="replacement-reason">{{pendingReplacementRequest.reasonText}}</view>
+      <view class="replacement-actions">
+        <button class="primary-button compact-button" bindtap="confirmReplacement">可以，换吧</button>
+        <button class="ghost-button compact-button" bindtap="rejectReplacement">不换，咪重新点</button>
+      </view>
     </view>
 
     <view class="section">
@@ -34,16 +45,13 @@
       <view class="note">{{order.note || '无'}}</view>
     </view>
 
-    <view class="section" wx:if="{{hasEvents}}">
-      <view class="section-title">订单时间线</view>
-      <view class="event-item" wx:for="{{order.events}}" wx:key="id">
-        <view class="event-dot"></view>
-        <view>
-          <view class="event-type">{{item.type}}</view>
-          <view class="event-time">{{item.createdAt}}</view>
-        </view>
-      </view>
-    </view>
+    <button
+      wx:if="{{!isDraft && canCancel}}"
+      class="ghost-button"
+      bindtap="enableReplacementNotifications"
+    >
+      开启换菜提醒
+    </button>
 
     <view wx:if="{{hasNotificationWarning}}" class="warning-box">
       {{order.notificationSummary.latestWarning || '提醒可能没发出去，稍后可以再看一下。'}}
@@ -53,7 +61,9 @@
       <text>{{message}}</text>
     </view>
 
-    <button class="primary-button" bindtap="copyOrder">复制备用文案</button>
+    <button wx:if="{{canSend}}" class="primary-button" bindtap="sendOrderToOwner">发送给主人</button>
+    <button wx:if="{{canCancel}}" class="danger-button" bindtap="cancelOrder">{{cancelLabel}}</button>
+    <button class="{{canSend ? 'ghost-button' : 'primary-button'}}" bindtap="copyOrder">复制备用文案</button>
     <button class="ghost-button" bindtap="backToMenu">继续加菜</button>
   </block>
 

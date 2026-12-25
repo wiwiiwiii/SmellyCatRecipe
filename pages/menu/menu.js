@@ -1,20 +1,27 @@
-const { MEAL_TIME, MOOD } = require("../../services/constants");
+const { MEAL_TIME, MOOD, ROLE } = require("../../services/constants");
+const { loginAsRole } = require("../../services/auth-session");
+const { getDevApiClient } = require("../../services/dev-api-client");
 const {
   buildMenuViewModel,
   createWishItemDraft,
 } = require("../../services/menu-view-model");
-const { createMockApiClient } = require("../../services/mock-api-client");
+const {
+  createCatOrderDraft,
+  hasLatestCatOrder,
+} = require("../../services/cat-order-view-model");
 
-const api = createMockApiClient();
+const api = getDevApiClient();
 
 Page({
   data: {
     heroSubtitle: "",
     heroTitle: "",
+    hasLatestOrder: false,
     mealTime: MEAL_TIME.DINNER,
     mealTimes: [],
     mood: MOOD.TIRED,
     moods: [],
+    menuItems: [],
     note: "",
     query: "",
     recommendedItems: [],
@@ -28,6 +35,12 @@ Page({
 
   onLoad() {
     this.refreshViewModel();
+  },
+
+  onShow() {
+    this.setData({
+      hasLatestOrder: hasLatestCatOrder(wx),
+    }, () => this.refreshViewModel());
   },
 
   selectMealTime(event) {
@@ -133,12 +146,7 @@ Page({
     }
 
     try {
-      await api.wechatLogin({
-        code: "dev-code",
-        devRoleOverride: "cat",
-      });
-
-      const response = await api.createOrder({
+      const draft = createCatOrderDraft({
         mealTime: this.data.mealTime,
         mood: this.data.mood,
         items: this.data.selectedItemIds.map((menuItemId) => ({
@@ -149,8 +157,7 @@ Page({
         note: this.data.note,
       });
 
-      wx.setStorageSync("latestOrderId", response.order.id);
-      wx.setStorageSync("latestOrder", response.order);
+      wx.setStorageSync("draftOrder", draft);
       wx.navigateTo({
         url: "/pages/order/order",
       });
@@ -162,23 +169,46 @@ Page({
     }
   },
 
-  refreshViewModel() {
-    const viewModel = buildMenuViewModel({
-      mealTime: this.data.mealTime,
-      mood: this.data.mood,
-      query: this.data.query,
-      selectedItemIds: this.data.selectedItemIds,
+  goLatestOrder() {
+    wx.navigateTo({
+      url: "/pages/order/order",
     });
+  },
 
-    this.setData({
-      heroSubtitle: viewModel.heroSubtitle,
-      heroTitle: viewModel.heroTitle,
-      mealTimes: viewModel.mealTimes,
-      moods: viewModel.moods,
-      recommendedItems: viewModel.recommendedItems,
-      selectedCount: viewModel.selectedCount,
-      showWishPrompt: viewModel.showWishPrompt,
-      totalSelectedCount: viewModel.selectedCount + this.data.wishItems.length,
+  goHistory() {
+    wx.navigateTo({
+      url: "/pages/history/history",
     });
+  },
+
+  async refreshViewModel() {
+    try {
+      await loginAsRole({ api, role: ROLE.CAT });
+      const response = await api.listMenuItems({});
+      const viewModel = buildMenuViewModel({
+        mealTime: this.data.mealTime,
+        mood: this.data.mood,
+        query: this.data.query,
+        selectedItemIds: this.data.selectedItemIds,
+        menuItems: response.items,
+      });
+
+      this.setData({
+        heroSubtitle: viewModel.heroSubtitle,
+        heroTitle: viewModel.heroTitle,
+        mealTimes: viewModel.mealTimes,
+        menuItems: response.items,
+        moods: viewModel.moods,
+        recommendedItems: viewModel.recommendedItems,
+        selectedCount: viewModel.selectedCount,
+        showWishPrompt: viewModel.showWishPrompt,
+        totalSelectedCount: viewModel.selectedCount + this.data.wishItems.length,
+      });
+    } catch (error) {
+      wx.showToast({
+        title: error.message,
+        icon: "none",
+      });
+    }
   },
 });
