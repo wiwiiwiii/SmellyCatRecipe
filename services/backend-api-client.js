@@ -83,6 +83,9 @@ function createBackendApiClient({ baseUrl, request = wxRequest } = {}) {
     recordNotificationSubscriptions(input) {
       return call("POST", "/notification-subscriptions", { body: input });
     },
+    listNotificationTemplates() {
+      return call("GET", "/notification-templates");
+    },
     listNotificationLogs(input = {}) {
       return call("GET", "/notification-logs", { query: input });
     },

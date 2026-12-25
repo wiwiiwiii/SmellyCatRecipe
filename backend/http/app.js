@@ -2,6 +2,7 @@ const http = require("node:http");
 const { createDevAuthService } = require("../auth/dev-auth-service");
 const { createHttpError } = require("../auth/dev-auth-service");
 const { ROLE } = require("../../services/constants");
+const { NOTIFICATION_TEMPLATE_DEFINITIONS } = require("../../services/notification-template-definitions");
 
 function createApp({
   apiClient = createUnavailableApiClient(),
@@ -281,38 +282,10 @@ function parseDevToken(token) {
 }
 
 function buildNotificationTemplates() {
-  return [
-    {
-      templateKey: "owner_new_order",
-      templateId: process.env.WECHAT_TEMPLATE_OWNER_NEW_ORDER || "",
-      recipientRole: ROLE.OWNER,
-      sourceAction: "cat_submit_order",
-    },
-    {
-      templateKey: "cat_replacement_requested",
-      templateId: process.env.WECHAT_TEMPLATE_CAT_REPLACEMENT_REQUESTED || "",
-      recipientRole: ROLE.CAT,
-      sourceAction: "owner_request_replacement",
-    },
-    {
-      templateKey: "cat_order_accepted",
-      templateId: process.env.WECHAT_TEMPLATE_CAT_ORDER_ACCEPTED || "",
-      recipientRole: ROLE.CAT,
-      sourceAction: "owner_accept_order",
-    },
-    {
-      templateKey: "cat_order_cooking",
-      templateId: process.env.WECHAT_TEMPLATE_CAT_ORDER_COOKING || "",
-      recipientRole: ROLE.CAT,
-      sourceAction: "owner_start_cooking",
-    },
-    {
-      templateKey: "cat_order_completed",
-      templateId: process.env.WECHAT_TEMPLATE_CAT_ORDER_COMPLETED || "",
-      recipientRole: ROLE.CAT,
-      sourceAction: "owner_complete_order",
-    },
-  ];
+  return NOTIFICATION_TEMPLATE_DEFINITIONS.map(({ envName, ...definition }) => ({
+    ...definition,
+    templateId: process.env[envName] || "",
+  }));
 }
 
 function readRequestBody(req) {

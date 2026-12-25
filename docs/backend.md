@@ -87,26 +87,21 @@ Expected response:
 
 ## Environment
 
-Copy `.env.example` values into your local shell or deployment environment:
+For local development, use `.env.example` as the source for local settings. For
+the server, start from `.env.production.example` and keep real credentials in
+the ignored `.env.production` file. The tracked examples contain the selected
+template IDs and `WECHAT_MINIPROGRAM_STATE=trial` for experience-version tests;
+replace the database and openid placeholders with the server's existing values.
 
-```bash
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/smelly_cat_recipe
-PORT=3000
-PG_POOL_MAX=10
-PGSSL=false
-TOKEN_SECRET=replace-with-a-long-random-secret
-WECHAT_APP_ID=replace-with-wechat-mini-program-app-id
-WECHAT_APP_SECRET=replace-with-wechat-mini-program-app-secret
-WECHAT_CAT_OPENIDS=cat-openid
-WECHAT_MASTER_OPENIDS=master-openid
-WECHAT_ALLOW_UNKNOWN_CAT=false
-WECHAT_MINIPROGRAM_STATE=formal
-WECHAT_TEMPLATE_OWNER_NEW_ORDER=
-WECHAT_TEMPLATE_CAT_REPLACEMENT_REQUESTED=
-WECHAT_TEMPLATE_CAT_ORDER_ACCEPTED=
-WECHAT_TEMPLATE_CAT_ORDER_COOKING=
-WECHAT_TEMPLATE_CAT_ORDER_COMPLETED=
-```
+在微信公众平台添加这五个订阅消息模板后，将各自的模板 ID 填入对应环境变量。当前已选模板的字段如下，服务端会按模板分别发送对应字段：
+
+| 用途 | 模板标题 | 字段 |
+| --- | --- | --- |
+| 主人收到新点餐 | 新订单通知 | `thing13` 订单内容、`time19` 下单时间、`thing12` 备注 |
+| 咪收到接单 | 接单通知 | `thing1` 订单信息、`thing2` 订单状态、`time3` 接单时间 |
+| 咪收到开始做饭 | 订单进度提醒 | `thing16` 产品名称、`thing10` 进度内容、`time12` 处理时间 |
+| 咪收到做饭完成 | 订单完成通知 | `thing5` 商品名称、`time2` 完成时间、`thing4` 备注 |
+| 咪收到换菜请求 | 订单变更提醒 | `phrase9` 订单状态、`thing12` 变更原因、`date7` 变更时间 |
 
 For local Docker Compose development, copy `docker-compose.override.yml.example` to
 `docker-compose.override.yml` and fill the real WeChat secret there. The override
@@ -163,11 +158,7 @@ account, then put the two returned openids into `docker-compose.override.yml`.
 
 `WECHAT_ALLOW_UNKNOWN_CAT=false` is the production default for a private app. Any WeChat user whose `openid` is not listed in `WECHAT_CAT_OPENIDS` or `WECHAT_MASTER_OPENIDS` receives `WECHAT_OPENID_NOT_ALLOWED`. `WECHAT_OWNER_OPENIDS` is still accepted as a legacy fallback, but new local and deployment config should use `WECHAT_MASTER_OPENIDS`.
 
-Subscription message sending uses the configured template IDs. Choose WeChat templates whose fields match the backend payload:
-
-- `thing1`: short status title, for example `咪点了晚饭`.
-- `thing2`: dish summary, for example `番茄炒蛋盖饭`.
-- `time3`: update time, formatted as `YYYY-MM-DD HH:mm`.
+Subscription message sending uses the configured template IDs and the field mapping above. `thing` values are limited to 20 Unicode characters. The replacement status in `phrase9` is the short text `换菜`; the explanation goes in `thing12`. `time` values use `YYYY-MM-DD HH:mm`; `date7` uses `YYYY-MM-DD`. All message times and dates use `Asia/Shanghai`, independently of the server timezone.
 
 Use `WECHAT_MINIPROGRAM_STATE=trial` for experience-version testing and `formal` for release.
 

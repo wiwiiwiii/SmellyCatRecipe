@@ -16,6 +16,16 @@ test("mock login returns a role-shaped API response", async () => {
   assert.ok(response.token);
 });
 
+test("mock notification templates match the API shape and remain unconfigured", async () => {
+  const api = createMockApiClient();
+
+  const response = await api.listNotificationTemplates();
+
+  assert.equal(response.templates.length, 5);
+  assert.equal(response.templates.every((template) => !template.templateId), true);
+  assert.equal(response.templates.some((template) => "envName" in template), false);
+});
+
 test("mock order creation follows API contract and starts submitted", async () => {
   const api = createMockApiClient();
   await api.wechatLogin({ code: "dev-code", devRoleOverride: "cat" });

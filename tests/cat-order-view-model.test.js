@@ -65,6 +65,41 @@ test("sending a draft creates an owner-visible order and clears draft storage", 
   assert.equal(ownerList.orders[0].hasUnreadUpdate, true);
 });
 
+test("notification authorization failure does not block sending an order draft", async () => {
+  const storage = createMemoryStorage();
+  const events = [];
+  const draft = createCatOrderDraft({
+    mealTime: "dinner",
+    mood: "tired",
+    items: [{ menuItemId: "tomato-egg-rice", quantity: 1 }],
+    wishItems: [],
+    note: "",
+  });
+  storage.setStorageSync("draftOrder", draft);
+
+  const sent = await sendCatOrderDraft({
+    api: {
+      async wechatLogin() {
+        events.push("login");
+        return { user: { role: "cat" } };
+      },
+      async createOrder() {
+        events.push("create-order");
+        return { order: { id: "ord_test", status: ORDER_STATUS.SUBMITTED } };
+      },
+    },
+    storage,
+    async requestNotifications() {
+      events.push("subscribe");
+      throw new Error("授权失败");
+    },
+  });
+
+  assert.deepEqual(events, ["subscribe", "login", "create-order"]);
+  assert.equal(sent.order.status, ORDER_STATUS.SUBMITTED);
+  assert.equal(storage.getStorageSync("draftOrder"), undefined);
+});
+
 test("cat order page loads owner-updated status from api instead of stale storage", async () => {
   resetDevApiClient();
 

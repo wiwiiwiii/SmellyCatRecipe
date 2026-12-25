@@ -280,8 +280,11 @@ test("backend app routes owner menu writes and notification endpoints", async ()
     url: "/v1/notification-subscriptions",
     headers: bearer("dev-token-cat-test"),
     body: {
-      sourceAction: "cat_submit_order",
-      results: [{ templateKey: "owner_new_order", status: "accept" }],
+      results: [{
+        templateKey: "cat_order_accepted",
+        sourceAction: "owner_accept_order",
+        status: "accept",
+      }],
     },
   });
   const logsResponse = await app.inject({
@@ -293,6 +296,16 @@ test("backend app routes owner menu writes and notification endpoints", async ()
   assert.equal(createMenuResponse.statusCode, 201);
   assert.equal(updateMenuResponse.statusCode, 200);
   assert.equal(templatesResponse.statusCode, 200);
+  assert.deepEqual(templatesResponse.body.templates.map(({ templateKey, sourceAction }) => ({
+    templateKey,
+    sourceAction,
+  })), [
+    { templateKey: "owner_new_order", sourceAction: "cat_submit_order" },
+    { templateKey: "cat_replacement_requested", sourceAction: "owner_request_replacement" },
+    { templateKey: "cat_order_accepted", sourceAction: "owner_accept_order" },
+    { templateKey: "cat_order_cooking", sourceAction: "owner_start_cooking" },
+    { templateKey: "cat_order_completed", sourceAction: "owner_complete_order" },
+  ]);
   assert.equal(subscriptionResponse.statusCode, 200);
   assert.equal(logsResponse.statusCode, 200);
   assert.deepEqual(calls.map((call) => call.name), [
@@ -300,6 +313,9 @@ test("backend app routes owner menu writes and notification endpoints", async ()
     "updateMenuItem",
     "recordNotificationSubscriptions",
     "listNotificationLogs",
+  ]);
+  assert.deepEqual(calls.find((call) => call.name === "recordNotificationSubscriptions").input.results, [
+    { templateKey: "cat_order_accepted", sourceAction: "owner_accept_order", status: "accept" },
   ]);
 });
 

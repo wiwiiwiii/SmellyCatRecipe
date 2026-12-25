@@ -1,5 +1,6 @@
 const { MENU_ITEMS } = require("../data/menu");
 const { ORDER_STATUS, ROLE } = require("./constants");
+const { NOTIFICATION_TEMPLATE_DEFINITIONS } = require("./notification-template-definitions");
 const {
   buildOrderEvent,
   getNextOrderStatus,
@@ -381,6 +382,15 @@ function createMockApiClient({ now = () => new Date(), initialOrders = [] } = {}
     };
   }
 
+  async function listNotificationTemplates() {
+    return {
+      templates: NOTIFICATION_TEMPLATE_DEFINITIONS.map(({ envName, ...definition }) => ({
+        ...definition,
+        templateId: "",
+      })),
+    };
+  }
+
   async function listNotificationLogs({ orderId } = {}) {
     const logs = state.notificationLogs.filter((log) => !orderId || log.orderId === orderId);
     return {
@@ -551,6 +561,7 @@ function createMockApiClient({ now = () => new Date(), initialOrders = [] } = {}
     getOrder,
     listMenuItems,
     listNotificationLogs,
+    listNotificationTemplates,
     listOrders,
     markOrderRead,
     recordNotificationSubscriptions,

@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const { ORDER_STATUS, ROLE } = require("../../services/constants");
 const { getNextOrderStatus } = require("../../services/order-state");
 const { createHttpError } = require("../auth/dev-auth-service");
+const { getNotificationTemplateDefinition } = require("../../services/notification-template-definitions");
 const { sendOrderNotification } = require("../notifications/order-notifications");
 const { createMenuItemsRepository } = require("../repositories/menu-items-repository");
 
@@ -345,16 +346,39 @@ function createPostgresApiClient({
 
     async recordNotificationSubscriptions(input = {}, user) {
       requireUser(user);
-      for (const result of input.results || []) {
+      const results = input.results;
+      if (!Array.isArray(results)) {
+        throw createHttpError(400, "INVALID_NOTIFICATION_SUBSCRIPTION", "订阅消息授权信息无效");
+      }
+      for (const result of results) {
+        if (
+          !result ||
+          typeof result !== "object"
+        ) {
+          throw createHttpError(400, "INVALID_NOTIFICATION_SUBSCRIPTION", "订阅消息授权信息无效");
+        }
+        const definition = getNotificationTemplateDefinition(result.templateKey);
+        if (
+          !definition ||
+          definition.recipientRole !== user.role ||
+          definition.sourceAction !== result.sourceAction ||
+          !["accept", "reject", "ban"].includes(result.status)
+        ) {
+          throw createHttpError(400, "INVALID_NOTIFICATION_SUBSCRIPTION", "订阅消息授权信息无效");
+        }
+      }
+      for (const result of results) {
         await pool.query(
           `
             insert into notification_subscriptions (id, user_id, template_key, source_action, status)
             values ($1, $2, $3, $4, $5)
             on conflict (user_id, template_key, source_action) do update set
+              id = excluded.id,
               status = excluded.status,
+              claimed_at = null,
               updated_at = now()
           `,
-          [nextId("sub"), user.id, result.templateKey, input.sourceAction || "", result.status],
+          [nextId("sub"), user.id, result.templateKey, result.sourceAction, result.status],
         );
       }
       return {

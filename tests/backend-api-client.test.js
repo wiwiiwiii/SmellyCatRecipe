@@ -106,3 +106,20 @@ test("backend api client maps order and owner action endpoints", async () => {
     ],
   );
 });
+
+test("backend api client lists notification templates", async () => {
+  const calls = [];
+  const api = createBackendApiClient({
+    baseUrl: "https://api.example.com/v1",
+    request: async (input) => {
+      calls.push(input);
+      return { templates: [] };
+    },
+  });
+
+  await api.listNotificationTemplates();
+
+  assert.deepEqual(calls.map(({ method, url }) => ({ method, url })), [
+    { method: "GET", url: "https://api.example.com/v1/notification-templates" },
+  ]);
+});
