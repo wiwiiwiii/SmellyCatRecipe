@@ -115,7 +115,9 @@ PRODUCTION_ENV_FILE=.env.production.example docker compose -f docker-compose.pro
 ```
 
 The API container runs migrations and menu seeding before starting the server.
-The seed script is idempotent for the current menu data.
+The seed script inserts only missing starter dishes. Existing database menu
+items, including owner edits and hidden states, are preserved on every restart
+and deployment.
 
 ## Upgrade Deploy
 

@@ -20,19 +20,7 @@ async function seedMenuItems({ pool, menuItems = MENU_ITEMS }) {
           hidden
         )
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-        on conflict (id) do update set
-          category_id = excluded.category_id,
-          category = excluded.category,
-          name = excluded.name,
-          description = excluded.description,
-          cat_reason = excluded.cat_reason,
-          tags = excluded.tags,
-          recommended_meal_times = excluded.recommended_meal_times,
-          recommended_moods = excluded.recommended_moods,
-          estimated_minutes = excluded.estimated_minutes,
-          cooking_minutes = excluded.cooking_minutes,
-          hidden = excluded.hidden,
-          updated_at = now()
+        on conflict (id) do nothing
       `,
       [
         item.id,
