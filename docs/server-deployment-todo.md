@@ -68,6 +68,10 @@ The message payload fields are:
   ```
 
 - [ ] Confirm the API is healthy and do not expose environment dumps in logs.
+- [ ] Confirm an existing edited or hidden menu item retains its settings after
+  the API restarts. Menu seeding now inserts only missing starter dishes and
+  preserves existing database rows; it cannot restore edits overwritten by an
+  earlier release.
 - [ ] Report deployed commit, migration/startup result, health result, and any
   notification send errors without including credentials or openids.
 

@@ -50,6 +50,11 @@ Seed menu items:
 npm run backend:seed
 ```
 
+The seed inserts only missing starter dishes from `data/menu.js`. Existing
+database rows remain unchanged, including names, descriptions, tags, meal/mood
+recommendations, cooking times, visibility, and timestamps. Manage the live menu
+through the owner's menu maintenance page; rerunning the seed does not reset it.
+
 Start the API:
 
 ```bash
