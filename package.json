@@ -1,6 +1,6 @@
 {
   "name": "smelly-cat-recipe",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "小狗咪的喂食器小程序",
   "scripts": {
